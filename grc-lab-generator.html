@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GRC Engineering Lab Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0a0e1a;--surface:#111827;--surface2:#1a2236;--border:rgba(99,179,237,0.15);
+    --accent-blue:#63b3ed;--accent-teal:#4fd1c5;--accent-amber:#f6ad55;--accent-red:#fc8181;
+    --text:#e2e8f0;--text-muted:#718096;--text-dim:#4a5568;
+    --archer:#e67e22;--snow:#00b4d8;--green:#48bb78;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;}
+  body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+  .grid-bg{position:fixed;inset:0;background-image:linear-gradient(rgba(99,179,237,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(99,179,237,0.04) 1px,transparent 1px);background-size:48px 48px;pointer-events:none;z-index:0;}
+  .scanline{position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.08) 2px,rgba(0,0,0,0.08) 4px);pointer-events:none;z-index:1;}
+  .content{position:relative;z-index:2;}
+  header{padding:1.5rem 2rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:1.2rem;flex-wrap:wrap;background:rgba(10,14,26,0.8);backdrop-filter:blur(8px);position:sticky;top:0;z-index:50;}
+  .logo-badge{display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,rgba(99,179,237,0.12),rgba(79,209,197,0.08));border:1px solid rgba(99,179,237,0.25);border-radius:10px;padding:8px 14px;}
+  .logo-icon{width:30px;height:30px;background:var(--accent-blue);border-radius:6px;display:flex;align-items:center;justify-content:center;}
+  .logo-icon svg{width:16px;height:16px;fill:#0a0e1a;}
+  .logo-text{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;color:var(--accent-blue);letter-spacing:.08em;}
+  .header-title{flex:1;}
+  .header-title h1{font-size:1.3rem;font-weight:700;}
+  .header-title span{font-size:11px;color:var(--text-muted);font-family:'IBM Plex Mono',monospace;}
+  .status-pill{display:flex;align-items:center;gap:6px;background:rgba(72,187,120,0.1);border:1px solid rgba(72,187,120,0.25);border-radius:20px;padding:4px 12px;font-size:12px;color:var(--green);font-family:'IBM Plex Mono',monospace;}
+  .status-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite;}
+  .new-badge{background:rgba(246,173,85,0.15);border:1px solid rgba(246,173,85,0.35);color:var(--accent-amber);font-size:10px;font-family:'IBM Plex Mono',monospace;padding:3px 8px;border-radius:5px;letter-spacing:.05em;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  .wrap{display:grid;grid-template-columns:270px 1fr;min-height:calc(100vh - 72px);}
+  .sidebar{border-right:1px solid var(--border);padding:1.25rem;background:rgba(17,24,39,.7);position:sticky;top:72px;height:calc(100vh - 72px);overflow-y:auto;}
+  .section-label{font-size:10px;font-family:'IBM Plex Mono',monospace;color:var(--text-dim);letter-spacing:.15em;text-transform:uppercase;margin-bottom:8px;display:block;}
+  .platform-tabs{display:flex;gap:5px;margin-bottom:1.25rem;}
+  .platform-tab{flex:1;padding:7px 4px;border-radius:7px;border:1px solid var(--border);background:transparent;color:var(--text-muted);font-size:11px;font-family:'Sora',sans-serif;font-weight:600;cursor:pointer;transition:all .2s;text-align:center;}
+  .platform-tab.active[data-platform="archer"]{background:rgba(230,126,34,.12);border-color:rgba(230,126,34,.4);color:var(--archer);}
+  .platform-tab.active[data-platform="servicenow"]{background:rgba(0,180,216,.12);border-color:rgba(0,180,216,.4);color:var(--snow);}
+  .platform-tab.active[data-platform="all"]{background:rgba(99,179,237,.1);border-color:rgba(99,179,237,.35);color:var(--accent-blue);}
+  .filter-group{margin-bottom:1.25rem;}
+  .filter-options{display:flex;flex-direction:column;gap:4px;}
+  .filter-chip{padding:5px 10px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text-muted);font-size:11px;font-family:'Sora',sans-serif;cursor:pointer;text-align:left;transition:all .15s;display:flex;align-items:center;justify-content:space-between;}
+  .filter-chip:hover{border-color:var(--accent-blue);color:var(--accent-blue);}
+  .filter-chip.active{background:rgba(99,179,237,.1);border-color:rgba(99,179,237,.35);color:var(--accent-blue);}
+  .filter-count{font-family:'IBM Plex Mono',monospace;font-size:10px;background:rgba(99,179,237,.15);color:var(--accent-blue);padding:2px 6px;border-radius:4px;}
+  .difficulty-chips{display:flex;gap:5px;flex-wrap:wrap;}
+  .diff-chip{padding:4px 9px;border-radius:20px;border:1px solid;font-size:11px;cursor:pointer;transition:all .15s;background:transparent;font-family:'Sora',sans-serif;}
+  .diff-chip[data-diff="beginner"]{border-color:rgba(72,187,120,.35);color:var(--green);}
+  .diff-chip[data-diff="intermediate"]{border-color:rgba(246,173,85,.35);color:var(--accent-amber);}
+  .diff-chip[data-diff="advanced"]{border-color:rgba(252,129,129,.35);color:var(--accent-red);}
+  .diff-chip.active[data-diff="beginner"]{background:rgba(72,187,120,.12);}
+  .diff-chip.active[data-diff="intermediate"]{background:rgba(246,173,85,.12);}
+  .diff-chip.active[data-diff="advanced"]{background:rgba(252,129,129,.12);}
+  .gen-btn{width:100%;padding:11px;border-radius:8px;border:1px solid var(--accent-teal);background:rgba(79,209,197,.08);color:var(--accent-teal);font-size:12px;font-weight:600;font-family:'Sora',sans-serif;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:1.25rem;}
+  .gen-btn:hover{background:rgba(79,209,197,.15);}
+  .content-area{padding:1.25rem;overflow-y:auto;position:relative;}
+  .stats-bar{display:flex;gap:1px;margin-bottom:1.25rem;background:var(--border);border-radius:6px;overflow:hidden;}
+  .stat-block{flex:1;padding:9px 12px;background:var(--surface);text-align:center;}
+  .stat-val{font-size:17px;font-weight:700;font-family:'IBM Plex Mono',monospace;color:var(--accent-blue);display:block;}
+  .stat-lbl{font-size:10px;color:var(--text-dim);font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.1em;}
+  .labs-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem;gap:1rem;flex-wrap:wrap;}
+  .labs-count{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--text-muted);}
+  .labs-count span{color:var(--accent-blue);font-weight:500;}
+  .search-bar{display:flex;align-items:center;gap:7px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 11px;width:220px;}
+  .search-bar input{background:transparent;border:none;outline:none;color:var(--text);font-size:12px;font-family:'Sora',sans-serif;width:100%;}
+  .search-bar input::placeholder{color:var(--text-dim);}
+  .labs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:.9rem;}
+  .lab-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.1rem;cursor:pointer;transition:all .2s;position:relative;overflow:hidden;}
+  .lab-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;opacity:0;transition:opacity .2s;}
+  .lab-card[data-platform="archer"]::before{background:linear-gradient(90deg,var(--archer),#f39c12);}
+  .lab-card[data-platform="servicenow"]::before{background:linear-gradient(90deg,var(--snow),#0077b6);}
+  .lab-card:hover{border-color:rgba(99,179,237,.3);transform:translateY(-2px);}
+  .lab-card:hover::before{opacity:1;}
+  .lab-card.is-new{border-color:rgba(246,173,85,.2);}
+  .lab-card.is-new::after{content:'NEW';position:absolute;top:10px;right:10px;font-size:9px;font-family:'IBM Plex Mono',monospace;background:rgba(246,173,85,.15);color:var(--accent-amber);border:1px solid rgba(246,173,85,.3);padding:2px 6px;border-radius:4px;letter-spacing:.08em;}
+  .lab-card-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:8px;gap:8px;}
+  .platform-badge{padding:3px 7px;border-radius:5px;font-size:10px;font-weight:600;font-family:'IBM Plex Mono',monospace;letter-spacing:.05em;white-space:nowrap;flex-shrink:0;}
+  .platform-badge[data-platform="archer"]{background:rgba(230,126,34,.15);color:var(--archer);border:1px solid rgba(230,126,34,.3);}
+  .platform-badge[data-platform="servicenow"]{background:rgba(0,180,216,.15);color:var(--snow);border:1px solid rgba(0,180,216,.3);}
+  .diff-badge{padding:3px 7px;border-radius:5px;font-size:10px;font-family:'IBM Plex Mono',monospace;flex-shrink:0;}
+  .diff-badge[data-diff="Beginner"]{background:rgba(72,187,120,.12);color:var(--green);border:1px solid rgba(72,187,120,.25);}
+  .diff-badge[data-diff="Intermediate"]{background:rgba(246,173,85,.12);color:var(--accent-amber);border:1px solid rgba(246,173,85,.25);}
+  .diff-badge[data-diff="Advanced"]{background:rgba(252,129,129,.12);color:var(--accent-red);border:1px solid rgba(252,129,129,.25);}
+  .lab-title{font-size:13px;font-weight:600;line-height:1.4;margin-bottom:7px;color:var(--text);}
+  .lab-desc{font-size:12px;color:var(--text-muted);line-height:1.6;margin-bottom:10px;}
+  .lab-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .meta-item{display:flex;align-items:center;gap:3px;font-size:11px;color:var(--text-dim);font-family:'IBM Plex Mono',monospace;}
+  .tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px;}
+  .tag{padding:2px 7px;border-radius:4px;background:rgba(99,179,237,.08);border:1px solid rgba(99,179,237,.15);font-size:10px;color:var(--text-dim);font-family:'IBM Plex Mono',monospace;}
+  .modal-overlay{position:fixed;inset:0;background:rgba(10,14,26,.88);z-index:100;display:flex;align-items:flex-start;justify-content:center;padding:2rem;overflow-y:auto;backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .2s;}
+  .modal-overlay.open{opacity:1;pointer-events:all;}
+  .modal{background:var(--surface);border:1px solid rgba(99,179,237,.2);border-radius:16px;width:100%;max-width:700px;padding:1.75rem;position:relative;margin:auto;}
+  .modal-close{position:absolute;top:1rem;right:1rem;background:transparent;border:1px solid var(--border);color:var(--text-muted);width:30px;height:30px;border-radius:6px;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;transition:all .15s;}
+  .modal-close:hover{border-color:var(--accent-red);color:var(--accent-red);}
+  .modal-platform-bar{display:flex;align-items:center;gap:8px;margin-bottom:1.25rem;flex-wrap:wrap;}
+  .modal-title{font-size:1.15rem;font-weight:700;margin-bottom:5px;}
+  .modal-desc{font-size:13px;color:var(--text-muted);line-height:1.7;margin-bottom:1.25rem;}
+  .modal-section{margin-bottom:1.25rem;}
+  .modal-section-title{font-size:10px;font-family:'IBM Plex Mono',monospace;color:var(--accent-blue);letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px;padding-bottom:5px;border-bottom:1px solid var(--border);}
+  .steps-list{display:flex;flex-direction:column;gap:7px;}
+  .step-item{display:flex;gap:10px;padding:9px 11px;background:var(--surface2);border-radius:8px;border:1px solid var(--border);font-size:12px;line-height:1.5;}
+  .step-num{min-width:20px;height:20px;border-radius:50%;background:rgba(99,179,237,.15);color:var(--accent-blue);font-size:10px;font-family:'IBM Plex Mono',monospace;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;}
+  .objectives-list{display:flex;flex-direction:column;gap:5px;}
+  .obj-item{display:flex;align-items:flex-start;gap:7px;font-size:13px;color:var(--text-muted);line-height:1.5;}
+  .obj-dot{color:var(--accent-teal);margin-top:4px;flex-shrink:0;}
+  .prereq-chips{display:flex;flex-wrap:wrap;gap:5px;}
+  .prereq-chip{padding:3px 9px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;font-size:11px;color:var(--text-muted);font-family:'IBM Plex Mono',monospace;}
+  .code-block{background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:8px;padding:11px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--accent-teal);line-height:1.6;overflow-x:auto;white-space:pre;}
+  .modal-footer{display:flex;gap:8px;margin-top:1.25rem;padding-top:1.25rem;border-top:1px solid var(--border);}
+  .btn-start{flex:1;padding:10px;border-radius:8px;border:1px solid var(--accent-teal);background:rgba(79,209,197,.1);color:var(--accent-teal);font-size:13px;font-weight:600;font-family:'Sora',sans-serif;cursor:pointer;transition:all .2s;}
+  .btn-start:hover{background:rgba(79,209,197,.18);}
+  .btn-copy{padding:10px 18px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text-muted);font-size:13px;font-family:'Sora',sans-serif;cursor:pointer;transition:all .2s;}
+  .btn-copy:hover{border-color:var(--accent-blue);color:var(--accent-blue);}
+  .generating-overlay{display:none;position:absolute;inset:0;background:rgba(10,14,26,.88);border-radius:inherit;align-items:center;justify-content:center;flex-direction:column;gap:10px;z-index:10;}
+  .generating-overlay.show{display:flex;}
+  .spinner{width:26px;height:26px;border:2px solid var(--border);border-top-color:var(--accent-teal);border-radius:50%;animation:spin .8s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .gen-text{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--accent-teal);}
+  .empty-state{text-align:center;padding:3rem 2rem;color:var(--text-dim);}
+  .new-section-divider{grid-column:1/-1;display:flex;align-items:center;gap:12px;margin:6px 0 2px;}
+  .new-section-divider span{font-size:10px;font-family:'IBM Plex Mono',monospace;color:var(--accent-amber);letter-spacing:.12em;white-space:nowrap;}
+  .new-section-divider::before,.new-section-divider::after{content:'';flex:1;height:1px;background:rgba(246,173,85,.2);}
+  @media(max-width:768px){
+    .wrap{grid-template-columns:1fr;}
+    .sidebar{position:static;height:auto;border-right:none;border-bottom:1px solid var(--border);}
+    .labs-header{flex-direction:column;align-items:flex-start;}
+    .search-bar{width:100%;}
+    header{padding:1rem;}
+    .header-title h1{font-size:1.1rem;}
+  }
+  /* Scrollbar */
+  ::-webkit-scrollbar{width:5px;height:5px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:rgba(99,179,237,.2);border-radius:3px;}
+  ::-webkit-scrollbar-thumb:hover{background:rgba(99,179,237,.4);}
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+<div class="scanline"></div>
+<div class="content">
+  <header>
+    <div class="logo-badge">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      </div>
+      <span class="logo-text">GRC-LAB-GEN v2.5</span>
+    </div>
+    <div class="header-title">
+      <h1>GRC Engineering Lab Generator</h1>
+      <span>Open-source · Archer + ServiceNow IRM · 24 Community Labs</span>
+    </div>
+    <span class="new-badge">+6 NEW LABS</span>
+    <div class="status-pill"><div class="status-dot"></div>LIVE</div>
+  </header>
+
+  <div class="wrap">
+    <div class="sidebar">
+      <span class="section-label">Platform</span>
+      <div class="platform-tabs">
+        <button class="platform-tab active" data-platform="all" onclick="setPlatform('all')">All</button>
+        <button class="platform-tab" data-platform="archer" onclick="setPlatform('archer')">Archer</button>
+        <button class="platform-tab" data-platform="servicenow" onclick="setPlatform('servicenow')">ServiceNow</button>
+      </div>
+      <div class="filter-group">
+        <span class="section-label">Domain</span>
+        <div class="filter-options">
+          <button class="filter-chip active" data-domain="all" onclick="setDomain('all')">All Domains <span class="filter-count">24</span></button>
+          <button class="filter-chip" data-domain="Risk Management" onclick="setDomain('Risk Management')">Risk Management <span class="filter-count">7</span></button>
+          <button class="filter-chip" data-domain="Policy Management" onclick="setDomain('Policy Management')">Policy Management <span class="filter-count">4</span></button>
+          <button class="filter-chip" data-domain="Audit Management" onclick="setDomain('Audit Management')">Audit Management <span class="filter-count">5</span></button>
+          <button class="filter-chip" data-domain="Vendor Risk" onclick="setDomain('Vendor Risk')">Vendor Risk <span class="filter-count">4</span></button>
+          <button class="filter-chip" data-domain="Compliance" onclick="setDomain('Compliance')">Compliance <span class="filter-count">4</span></button>
+        </div>
+      </div>
+      <div class="filter-group">
+        <span class="section-label">Difficulty</span>
+        <div class="difficulty-chips">
+          <button class="diff-chip active" data-diff="beginner" onclick="toggleDiff('beginner')">Beginner</button>
+          <button class="diff-chip active" data-diff="intermediate" onclick="toggleDiff('intermediate')">Intermediate</button>
+          <button class="diff-chip active" data-diff="advanced" onclick="toggleDiff('advanced')">Advanced</button>
+        </div>
+      </div>
+      <div class="filter-group">
+        <span class="section-label">Max Duration</span>
+        <div style="display:flex;align-items:center;gap:8px;padding:3px 0">
+          <span style="font-size:10px;color:var(--text-dim);font-family:'IBM Plex Mono',monospace">15m</span>
+          <input type="range" min="15" max="180" value="180" step="15" id="duration-range" oninput="updateDuration(this.value)" style="flex:1">
+          <span style="font-size:11px;color:var(--accent-blue);font-family:'IBM Plex Mono',monospace;min-width:34px" id="dur-label">180m</span>
+        </div>
+      </div>
+      <div class="filter-group">
+        <span class="section-label">Show</span>
+        <div style="display:flex;gap:5px">
+          <button class="diff-chip" id="toggle-new" style="border-color:rgba(246,173,85,.4);color:var(--accent-amber);opacity:0.5" onclick="toggleNew()">New Only</button>
+          <button class="diff-chip" id="toggle-all-btn" style="border-color:rgba(99,179,237,.3);color:var(--accent-blue)" onclick="toggleAllShow()">All Labs</button>
+        </div>
+      </div>
+      <button class="gen-btn" onclick="generateLab()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        Generate Custom Lab
+      </button>
+      <div style="margin-top:2rem;padding-top:1rem;border-top:1px solid var(--border)">
+        <span class="section-label">About</span>
+        <p style="font-size:11px;color:var(--text-dim);line-height:1.7">Open-source GRC lab generator for Archer and ServiceNow IRM practitioners. 24 hands-on labs across Risk, Compliance, Audit, Vendor Risk, and Policy domains.</p>
+        <a href="https://github.com" target="_blank" style="display:inline-flex;align-items:center;gap:5px;margin-top:10px;font-size:11px;color:var(--accent-blue);text-decoration:none;font-family:'IBM Plex Mono',monospace;">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+          View on GitHub
+        </a>
+      </div>
+    </div>
+
+    <div class="content-area" id="content-area">
+      <div id="generating-overlay" class="generating-overlay">
+        <div class="spinner"></div>
+        <div class="gen-text" id="gen-status-text">Initializing lab generator...</div>
+      </div>
+      <div class="stats-bar">
+        <div class="stat-block"><span class="stat-val">24</span><span class="stat-lbl">Total Labs</span></div>
+        <div class="stat-block"><span class="stat-val">12</span><span class="stat-lbl">Archer</span></div>
+        <div class="stat-block"><span class="stat-val">12</span><span class="stat-lbl">ServiceNow</span></div>
+        <div class="stat-block"><span class="stat-val" id="stat-filtered">24</span><span class="stat-lbl">Showing</span></div>
+      </div>
+      <div class="labs-header">
+        <div class="labs-count"><span id="showing-count">24</span> labs available</div>
+        <div class="search-bar">
+          <span style="color:var(--text-dim);font-size:14px">⌕</span>
+          <input type="text" placeholder="Search labs..." id="search-input" oninput="filterLabs()">
+        </div>
+      </div>
+      <div class="labs-grid" id="labs-grid"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-overlay" onclick="closeModalOnBg(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+const LABS = [
+  {id:1,platform:"archer",title:"Configuring Risk Scoring Formulas in Archer",domain:"Risk Management",difficulty:"Beginner",duration:45,isNew:false,description:"Learn to build quantitative risk scoring models using Archer's formula builder. Create likelihood × impact matrices and configure residual risk calculations.",objectives:["Configure inherent risk scoring with 5×5 matrices","Build residual risk calculations using control effectiveness scores","Set up risk thresholds and color-coded heat maps","Export risk register reports to PDF and Excel"],prerequisites:["Archer platform access (v6.5+)","Basic GRC concepts","No coding required"],steps:["Navigate to Administration > Application Builder > Risk Register","Open the Risk Scoring section and click 'Add Formula'","Set Likelihood values: Rare=1, Unlikely=2, Possible=3, Likely=4, Almost Certain=5","Set Impact values: Negligible=1, Minor=2, Moderate=3, Major=4, Catastrophic=5","Configure Inherent Risk = Likelihood × Impact","Add Control Effectiveness field (0-100%) and calculate Residual Risk = Inherent × (1 - Control%/100)","Apply heat map: Green=1-5, Yellow=6-12, Orange=13-19, Red=20-25","Save and validate with test risk entries"],tags:["risk-scoring","formulas","heat-map","reporting"],sample_config:`<!-- Archer Risk Formula XML -->
+<RiskScoring version="1.0">
+  <Formula name="InherentRisk">
+    <Expression>[Likelihood] * [Impact]</Expression>
+  </Formula>
+  <Formula name="ResidualRisk">
+    <Expression>[InherentRisk] * (1 - [ControlEff] / 100)</Expression>
+  </Formula>
+</RiskScoring>`},
+  {id:2,platform:"archer",title:"Building a Policy Lifecycle Workflow in Archer",domain:"Policy Management",difficulty:"Intermediate",duration:90,isNew:false,description:"Design and implement a full policy lifecycle workflow in Archer, from draft creation through approval, publication, and periodic review using Workflow Automation.",objectives:["Create a multi-stage policy approval workflow with conditional routing","Configure notifications and SLA timers for each workflow stage","Set up policy attestation tracking for employees","Build a dashboard showing policy compliance rates by department"],prerequisites:["Archer Workflow Designer access","Content Studio experience","Admin role in Archer"],steps:["Access Application Builder > Policy Management > Workflows","Create new workflow 'Policy Lifecycle v1'","Add stages: Draft → Legal Review → Dept Review → CISO Approval → Published → Review Due","Configure transition conditions: Legal Review requires Legal@domain.com group approval","Add SLA: CISO Approval stage must complete within 5 business days","Set up email notifications at each transition using Notification Engine","Enable Policy Attestation module and link to Published policies","Create compliance dashboard with pie chart by department"],tags:["workflow","policy","approval","attestation","SLA"],sample_config:`workflow.addStage({
+  name: "CISO Approval",
+  approvers: ["group:CISO_Office"],
+  sla_days: 5,
+  onOverdue: "escalate_to_CHRO",
+  notifications: {
+    onEntry: "policy_review_requested",
+    onOverdue: "policy_overdue_alert"
+  }
+})`},
+  {id:3,platform:"archer",title:"Integrating Archer with Jira via REST API",domain:"Risk Management",difficulty:"Advanced",duration:120,isNew:false,description:"Build a bi-directional integration between Archer and Jira to sync findings, issues, and remediation tasks using Archer's Data Feed Manager and Jira REST API.",objectives:["Configure Archer Data Feed Manager for REST API connections","Map Archer Findings fields to Jira Issue types","Set up webhook triggers for real-time sync","Implement error handling and sync status reporting"],prerequisites:["Archer Data Feed Manager","Jira Admin access","JSON/REST API knowledge","Python basics"],steps:["In Archer, navigate to Administration > Data Feed Manager > New Feed","Select 'REST API' as source type and enter Jira endpoint","Authenticate using Jira API token (Basic Auth or OAuth 2.0)","Map fields: Archer Finding ID → Jira Summary, Risk Level → Priority, Due Date → Due Date","Configure filter: sync only High/Critical severity findings","Set frequency: every 4 hours with delta sync","Create webhook in Jira to push status updates back to Archer","Test with 5 sample findings and validate field mapping"],tags:["REST-API","integration","Jira","data-feed","automation"],sample_config:`ARCHER_API = "https://archer.company.com/api"
+JIRA_API   = "https://company.atlassian.net/rest/api/3"
+
+field_map = {
+  "FindingTitle": "summary",
+  "RiskLevel":    "priority",
+  "DueDate":      "duedate",
+  "AssignedTo":   "assignee"
+}
+sync_filter = {
+  "risk_levels": ["High","Critical"],
+  "statuses":    ["Open","In Remediation"]
+}`},
+  {id:4,platform:"archer",title:"Third-Party Risk Assessment Automation in Archer",domain:"Vendor Risk",difficulty:"Intermediate",duration:75,isNew:false,description:"Automate vendor risk assessments using Archer's questionnaire engine. Configure adaptive questionnaires, auto-scoring, and tiering workflows for vendor onboarding.",objectives:["Configure a tiered vendor risk questionnaire (Tier 1/2/3)","Set up auto-scoring and vendor risk tier assignment","Build vendor portal for self-assessment submissions","Create a vendor risk register with remediation tracking"],prerequisites:["Archer TPRM module access","Questionnaire Designer access"],steps:["Navigate to TPRM > Questionnaire Library > New Questionnaire","Create Tier 1 questionnaire with 80 questions across 10 control domains","Add conditional logic: if 'No' to SOC2 question, show follow-up sub-questions","Configure auto-scoring: each domain weighted (Security=30%, Privacy=20%, BCM=15%...)","Set tier thresholds: Score 85-100=Low, 70-84=Moderate, <70=High risk","Enable Vendor Portal and send assessment link to 3 test vendors","Configure automated reminders at 7-day and 3-day intervals","Review completed assessments and validate scoring logic"],tags:["TPRM","vendor-risk","questionnaire","automation","portal"],sample_config:`function assignVendorTier(scores) {
+  const total = weightedAverage(scores, {
+    security: 0.30, privacy: 0.20,
+    bcm: 0.15, dataGovernance: 0.15,
+    compliance: 0.20
+  });
+  if (total >= 85) return "Tier 3 - Low Risk";
+  if (total >= 70) return "Tier 2 - Moderate Risk";
+  return "Tier 1 - High Risk";
+}`},
+  {id:5,platform:"archer",title:"NIST CSF Control Mapping in Archer",domain:"Compliance",difficulty:"Intermediate",duration:90,isNew:false,description:"Map your organization's controls to NIST Cybersecurity Framework categories in Archer. Build control effectiveness dashboards and gap analysis reports.",objectives:["Import NIST CSF 2.0 framework into Archer","Map existing controls to Identify/Protect/Detect/Respond/Recover functions","Score control effectiveness and identify gaps","Generate board-ready gap analysis report"],prerequisites:["Archer Compliance module","NIST CSF 2.0 spreadsheet","Controls library in Archer"],steps:["Download NIST CSF 2.0 from NIST website in Excel format","In Archer, go to Compliance > Framework Library > Import Framework","Map Framework Tiers to Archer's maturity levels (1=Partial → 4=Adaptive)","Navigate to Control Library and select existing controls","Use Relationship Manager to link controls to CSF subcategories","Score each mapped control: Implemented, Partially Implemented, Planned, Not Implemented","Run Gap Analysis report: filter by Not Implemented and Planned controls","Export executive summary with heatmap visualization"],tags:["NIST-CSF","framework","compliance","gap-analysis","controls"],sample_config:`{
+  "framework": "NIST CSF 2.0",
+  "functions": [
+    {"id":"GV","name":"Govern","subcategories":6},
+    {"id":"ID","name":"Identify","subcategories":21},
+    {"id":"PR","name":"Protect","subcategories":37},
+    {"id":"DE","name":"Detect","subcategories":18},
+    {"id":"RS","name":"Respond","subcategories":17},
+    {"id":"RC","name":"Recover","subcategories":6}
+  ]
+}`},
+  {id:6,platform:"archer",title:"Audit Universe Management and Scheduling",domain:"Audit Management",difficulty:"Beginner",duration:60,isNew:false,description:"Build and manage an audit universe in Archer. Create auditable entities, assess inherent risk, and schedule an annual audit plan with resource allocation.",objectives:["Create and structure an audit universe with business units and processes","Assess audit risk for prioritization","Build a 12-month audit calendar","Track audit status and issue remediation"],prerequisites:["Archer Audit Management module","Basic audit knowledge"],steps:["Navigate to Audit Management > Audit Universe > New Entity","Create entity hierarchy: Business Unit > Process > Sub-process","Import 50 sample entities from provided CSV template","Score each entity: Inherent Risk (1-5), Audit Frequency (Annual/Biennial/Continuous)","Calculate Audit Priority Score = Inherent Risk × Regulatory Exposure","In Audit Planning, create FY2025 Audit Plan","Assign top 15 high-priority entities to Q1-Q4 audit schedule","Configure resource hours and assign audit leads"],tags:["audit-universe","scheduling","planning","resource-allocation"],sample_config:`Entity Name, Business Unit, Process, Inherent Risk, Frequency
+Financial Close, Finance, Accounting, 5, Annual
+IAM Controls, IT, Identity Access, 4, Annual
+Vendor Contracts, Procurement, VRM, 4, Annual
+Data Privacy, Legal, Compliance, 5, Biennial`},
+  {id:7,platform:"archer",title:"Control Testing Automation with Evidence Collection",domain:"Audit Management",difficulty:"Advanced",duration:150,isNew:false,description:"Automate control testing workflows in Archer with evidence collection pipelines. Integrate with cloud storage to auto-pull audit evidence and reduce manual effort.",objectives:["Design automated control testing workflows","Configure evidence collection from SharePoint and AWS S3","Build a findings management process with remediation tracking","Create automated audit report generation"],prerequisites:["Archer Audit module","SharePoint Admin access","AWS S3 bucket access","Python"],steps:["In Archer, navigate to Control Testing > Configure Evidence Integration","Connect SharePoint via OAuth 2.0 for document evidence","Configure S3 evidence pull using AWS IAM role with read-only policy","Create control test template with expected evidence checklist","Set up automated evidence request emails with secure upload links","Configure evidence quality check: file type, date range, completeness","Build testing workflow: Evidence Collected → Under Review → Exception → Closed","Generate audit workpaper report from completed test results"],tags:["automation","evidence","SharePoint","AWS","control-testing"],sample_config:`import boto3
+
+def pull_s3_evidence(bucket, prefix, control_id):
+  s3 = boto3.client('s3')
+  files = s3.list_objects_v2(Bucket=bucket, Prefix=prefix)
+  for obj in files['Contents']:
+    if obj['LastModified'] > audit_period_start:
+      upload_to_archer(control_id, obj['Key'], s3)`},
+  {id:8,platform:"archer",title:"Incident Management & Risk Linkage in Archer",domain:"Risk Management",difficulty:"Intermediate",duration:75,isNew:false,description:"Configure Archer's Incident Management module to capture security incidents and automatically link them to related risks, controls, and remediation tasks.",objectives:["Set up incident intake forms with auto-classification","Link incidents to risk register entries automatically","Configure escalation rules based on incident severity","Build MTTR and incident trending dashboards"],prerequisites:["Archer Incident Management module","Risk Register configured"],steps:["Navigate to Incident Management > Application > Configure Intake Form","Add fields: Incident Type, Severity (P1-P4), Affected Systems, Discovery Method","Enable auto-classification: keywords trigger incident categories","Configure Risk Linkage: P1/P2 incidents → auto-create risk register entry","Set escalation rules: P1 incidents alert CISO within 15 minutes","Create remediation task template auto-assigned based on incident type","Build dashboard with MTTR trend, incidents by type, open vs closed","Test with 3 simulated incidents across P1, P2, P3 severities"],tags:["incident-management","risk-linkage","escalation","MTTR"],sample_config:`const classifyIncident = (text) => {
+  const rules = [
+    {keywords:["phishing","email"],    category:"Phishing"},
+    {keywords:["ransomware","bitcoin"], category:"Ransomware"},
+    {keywords:["data breach","leak"],   category:"Data Breach"},
+    {keywords:["DDoS","flooding"],      category:"DoS Attack"}
+  ];
+  return rules.find(r => r.keywords.some(k => text.includes(k)));
+}`},
+  {id:9,platform:"archer",title:"Executive Risk Dashboard in Archer",domain:"Risk Management",difficulty:"Beginner",duration:45,isNew:false,description:"Build an executive-facing risk dashboard in Archer that visualizes key risk indicators, top risks, control health, and trend analysis using iView dashboard components.",objectives:["Create iView dashboard for the CISO/CRO audience","Build KRI widgets with threshold alerting","Configure risk trending charts and heat maps","Set up scheduled email distribution of dashboard reports"],prerequisites:["Archer iViews access","Risk Register data populated"],steps:["Navigate to Dashboards > New Dashboard > 'Executive Risk View'","Add component: Risk Heat Map (likelihood vs impact, top 20 risks)","Add component: KRI Summary table with RAG status indicators","Add component: Control Health score by domain (pie chart)","Add component: Open High/Critical Risks with days-open count","Add component: Risk trend line chart (last 6 months)","Configure dashboard permissions: view-only for exec group","Schedule weekly PDF email to exec distribution list"],tags:["dashboard","executive","KRI","visualization","reporting"],sample_config:`<Dashboard name="Executive Risk View" refresh="weekly">
+  <Widget type="heatmap" title="Risk Landscape"
+    source="RiskRegister" filter="status:Open"/>
+  <Widget type="table"   title="Key Risk Indicators"
+    source="KRIs" showRAG="true"/>
+  <Widget type="trendline" title="Risk Trend"
+    source="RiskHistory" period="6months"/>
+</Dashboard>`},
+  {id:10,platform:"servicenow",title:"Getting Started with ServiceNow IRM: Risk Framework Setup",domain:"Risk Management",difficulty:"Beginner",duration:60,isNew:false,description:"Set up your first risk framework in ServiceNow IRM. Configure risk categories, scoring scales, and your organization's risk appetite to establish a foundational risk program.",objectives:["Configure risk categories and sub-categories in ServiceNow IRM","Set up a 5x5 risk scoring matrix with qualitative and quantitative scales","Define risk appetite statements and tolerance thresholds","Create your first risk entity and populate the risk register"],prerequisites:["ServiceNow IRM license","Admin role","GRC Risk Management plugin activated"],steps:["Navigate to GRC > Risk > Risk Frameworks > New","Name framework 'Enterprise Risk Framework v1' and set scope to Organization","Add Risk Categories: Strategic, Operational, Financial, Compliance, Cyber","Configure Likelihood scale: 1=Rare, 2=Unlikely, 3=Possible, 4=Likely, 5=Almost Certain","Configure Impact scale: 1=Insignificant, 2=Minor, 3=Moderate, 4=Major, 5=Catastrophic","Set risk appetite: Accept ≤5, Mitigate 6-14, Escalate ≥15","Create first risk: 'Cloud Misconfiguration' in Cyber category","Verify risk appears in GRC > Risk > Risk Register"],tags:["IRM","risk-framework","setup","scoring","beginner"],sample_config:`var rf = new GlideRecord('sn_risk_framework');
+rf.initialize();
+rf.name = 'Enterprise Risk Framework v1';
+rf.scope = 'organization';
+rf.likelihood_scale = 5;
+rf.impact_scale = 5;
+rf.insert();`},
+  {id:11,platform:"servicenow",title:"Automating Control Testing in ServiceNow GRC",domain:"Compliance",difficulty:"Intermediate",duration:90,isNew:false,description:"Automate control testing workflows in ServiceNow GRC using scheduled jobs, automated test definitions, and integration with external compliance data sources.",objectives:["Create Automated Test Definitions (ATDs) for continuous control monitoring","Schedule automated tests using ServiceNow workflow engine","Configure test failure alerts and auto-ticket creation","Build a control effectiveness dashboard"],prerequisites:["ServiceNow GRC Compliance module","Admin/developer role","JavaScript basics"],steps:["Navigate to GRC > Compliance > Automated Test Definitions > New","Create ATD: 'Password Policy Compliance Check'","Write test script: query Active Directory via IntegrationHub","Set test logic: fail if any user has password age > 90 days","Configure schedule: run every Sunday at 2:00 AM","Set failure action: create Incident for failed users, link to control","Create ATD dashboard showing pass/fail rates by control domain","Run test manually and verify findings are created for test failures"],tags:["ATD","automation","control-testing","IntegrationHub","JavaScript"],sample_config:`(function executeTest(testDef) {
+  var gr = new GlideRecord('sys_user');
+  gr.addQuery('active', true);
+  gr.query();
+  var failures = [];
+  while (gr.next()) {
+    if (calculatePasswordAge(gr.sys_id) > 90)
+      failures.push(gr.user_name.toString());
+  }
+  testDef.setTestResult(
+    failures.length === 0 ? 'pass' : 'fail',
+    'Expired passwords: ' + failures.join(', ')
+  );
+})(current);`},
+  {id:12,platform:"servicenow",title:"Vendor Risk Management in ServiceNow VRM",domain:"Vendor Risk",difficulty:"Intermediate",duration:75,isNew:false,description:"Configure ServiceNow Vendor Risk Management to onboard vendors, send automated questionnaires, score responses, and track vendor risk posture over time.",objectives:["Set up vendor onboarding workflow with risk tiering","Configure and distribute vendor risk questionnaires via portal","Automate vendor risk scoring and tier assignment","Build a vendor risk heatmap and relationship dashboard"],prerequisites:["ServiceNow VRM module","Customer Service Portal enabled"],steps:["Navigate to GRC > Vendor Risk > Vendors > New","Create 3 test vendors: one Critical, one High, one Low data exposure","Go to Questionnaire Templates > Configure 'Standard Vendor Assessment'","Add 50 questions across domains: Security, Privacy, BCP, Subprocessors","Enable ServiceNow portal for vendor self-service submission","Send questionnaire to test vendor email using 'Distribute' button","Complete questionnaire as test vendor via portal link","Review auto-scored results in Vendor Risk Dashboard"],tags:["VRM","vendor-risk","questionnaire","portal","scoring"],sample_config:`function assignVendorTier(vendor) {
+  var score = vendor.getValue('risk_score');
+  var vol   = vendor.getValue('data_volume');
+  if (score < 40 || vol === 'critical')
+    vendor.tier = 'Tier 1 - Critical';
+  else if (score < 70)
+    vendor.tier = 'Tier 2 - High';
+  else
+    vendor.tier = 'Tier 3 - Standard';
+  vendor.update();
+}`},
+  {id:13,platform:"servicenow",title:"Policy and Compliance Lifecycle in ServiceNow",domain:"Policy Management",difficulty:"Beginner",duration:45,isNew:false,description:"Create and manage the full policy lifecycle in ServiceNow including authoring, approval workflows, publication, and employee attestation.",objectives:["Create policy documents with version control in ServiceNow","Configure multi-stage policy approval flows","Publish policies and send employee attestation campaigns","Track attestation compliance rates by department"],prerequisites:["ServiceNow Policy and Compliance plugin","Employee portal access"],steps:["Navigate to GRC > Policy and Compliance > Policies > New","Create 'Information Security Policy' with effective date and review cycle","Attach policy document (PDF) and set classification to Internal","Configure approval workflow: Author → CISO → Legal → Publish","Submit for approval and complete the workflow steps","Once published, create Attestation Campaign targeting all employees","Set attestation deadline 30 days from publication date","Monitor attestation completion rate on compliance dashboard"],tags:["policy","attestation","approval-workflow","compliance","lifecycle"],sample_config:`var c = new GlideRecord('sn_compliance_attestation_campaign');
+c.initialize();
+c.name = 'InfoSec Policy Attestation Q1 2025';
+c.policy = policyRecordSysId;
+c.due_date = gs.dateGenerate('2025-03-31','23:59:59');
+c.target_group = allEmployeesGroupId;
+c.reminder_days = '7,3,1';
+c.insert();`},
+  {id:14,platform:"servicenow",title:"Internal Audit Program Setup in ServiceNow",domain:"Audit Management",difficulty:"Intermediate",duration:90,isNew:false,description:"Build a complete internal audit program in ServiceNow including audit universe, risk-based audit planning, fieldwork management, and findings tracking.",objectives:["Create and structure an audit universe in ServiceNow","Build a risk-based annual audit plan","Manage audit engagements with fieldwork and evidence collection","Track findings and validate management remediation"],prerequisites:["ServiceNow Audit Management module","IRM Admin role"],steps:["Navigate to GRC > Audit Management > Audit Universe > New Entity","Create entity hierarchy using parent-child relationships","Import 30 entities via Excel import template","Score entities using Risk Score and Control Maturity fields","Create Annual Audit Plan: GRC > Audit > Audit Plans > New","Add 12 planned engagements aligned to high-risk entities","Open first engagement and create audit tasks for fieldwork","Log a finding and route to management for response and remediation tracking"],tags:["internal-audit","audit-universe","risk-based","findings","planning"],sample_config:`function calcAuditPriority(e) {
+  var p = (e.inherent_risk_score * 0.40) +
+          ((5 - e.control_maturity) * 0.35) +
+          (e.regulatory_exposure   * 0.25);
+  e.audit_priority_score = Math.round(p * 10) / 10;
+  e.update();
+}`},
+  {id:15,platform:"servicenow",title:"Building Custom Risk Dashboards in ServiceNow IRM",domain:"Risk Management",difficulty:"Beginner",duration:45,isNew:false,description:"Create executive and operational risk dashboards in ServiceNow using the Performance Analytics module. Configure KPIs, indicators, and automated report distribution.",objectives:["Build a risk overview dashboard with key metrics","Configure Performance Analytics indicators for risk KPIs","Create risk trending charts with historical data collection","Set up automated dashboard email subscriptions"],prerequisites:["ServiceNow IRM + Performance Analytics","Risk data populated"],steps:["Navigate to Performance Analytics > Dashboards > New","Name: 'GRC Executive Risk Dashboard' with group-level visibility","Add widget: Scorecard showing Total Open Risks by severity","Add widget: Donut chart - Risks by Category","Add widget: Trend line - Risk count over last 12 months","Add widget: Control Health bar chart by domain","Add widget: Top 10 risks table with owner and status","Configure subscription: weekly email to GRC leadership group"],tags:["dashboard","Performance Analytics","KPI","executive","visualization"],sample_config:`var ind = new GlideRecord('pa_indicators');
+ind.initialize();
+ind.name = 'Open High/Critical Risks';
+ind.table = 'sn_risk_risk';
+ind.filter = 'risk_rating=high^ORrisk_rating=critical^state=open';
+ind.aggregate = 'COUNT';
+ind.frequency = 'weekly';
+ind.insert();`},
+  {id:16,platform:"servicenow",title:"Continuous Control Monitoring with ServiceNow CCM",domain:"Compliance",difficulty:"Advanced",duration:150,isNew:false,description:"Implement Continuous Control Monitoring in ServiceNow by connecting to external data sources, defining monitoring tests, and automating compliance evidence collection at scale.",objectives:["Configure data ingestion from external systems into ServiceNow","Design continuous monitoring test definitions","Build exception management workflow for control failures","Create real-time compliance posture dashboard"],prerequisites:["ServiceNow CCM plugin","IntegrationHub","REST API knowledge","JavaScript"],steps:["Navigate to GRC > Compliance > CCM > Configuration > Data Sources","Add REST data source: connect to your SIEM API (Splunk/QRadar)","Configure data pull: security events every 6 hours","Create Monitoring Test Definition for 'Failed Login Threshold'","Write test: fail if >10 failed logins from single IP in 24hr window","Configure exception workflow: auto-create risk, notify SOC, create ticket","Set escalation: unresolved exceptions after 48hr → management alert","Build live dashboard showing control pass/fail rates with drill-down"],tags:["CCM","continuous-monitoring","SIEM","IntegrationHub","automation"],sample_config:`(function executeCCMTest(test) {
+  var rest = new sn_ws.RESTMessageV2('SIEM_API','get_events');
+  rest.setQueryParameter('timeRange','24h');
+  rest.setQueryParameter('eventType','failed_login');
+  var events = JSON.parse(rest.execute().getBody());
+  var violations = events.filter(e => e.count > 10);
+  test.setResult(violations.length === 0 ? 'pass' : 'fail');
+  test.addDetails(JSON.stringify(violations));
+})(current);`},
+  {id:17,platform:"servicenow",title:"Issue Management and Remediation Tracking in ServiceNow",domain:"Audit Management",difficulty:"Beginner",duration:60,isNew:false,description:"Learn to create, track, and close issues in ServiceNow GRC from audits, risk assessments, and control failures. Configure remediation workflows and management responses.",objectives:["Create issues from audit findings, risk exceptions, and control failures","Configure remediation task assignment and tracking","Set up management response and action plan workflows","Build issue aging and closure rate dashboards"],prerequisites:["ServiceNow IRM module","Basic ServiceNow navigation"],steps:["Navigate to GRC > Issues > New Issue","Create issue from audit finding: 'Privileged Access Not Reviewed'","Set severity to High, assign to IT Security team, due in 30 days","Add remediation tasks: 1) Review access, 2) Revoke excess access, 3) Document results","Request management response: action plan and target date","Update issue status through: Open → In Remediation → Evidence Review → Closed","Create issue for control failure: link to failed automated test","View Issue Aging report and configure SLA alerts"],tags:["issue-management","remediation","tracking","SLA","workflow"],sample_config:`function createIssueFromFailure(ct) {
+  var i = new GlideRecord('sn_compliance_issue');
+  i.initialize();
+  i.name = 'Control Failure: ' + ct.name;
+  i.severity = mapSeverity(ct.risk_rating);
+  i.source = 'automated_test';
+  i.related_test = ct.sys_id;
+  i.due_date = gs.daysAgoStart(-30);
+  i.assigned_to = ct.control_owner;
+  i.insert();
+}`},
+  {id:18,platform:"servicenow",title:"Advanced IRM Workflow Customization with Flow Designer",domain:"Risk Management",difficulty:"Advanced",duration:120,isNew:false,description:"Customize ServiceNow IRM using Flow Designer to build complex risk workflows, conditional escalations, and cross-module automations without writing complex server-side scripts.",objectives:["Build complex risk escalation flows using Flow Designer","Create cross-module triggers (risk → compliance → audit)","Configure dynamic approvals based on risk scoring","Implement notification strategies with conditional logic"],prerequisites:["ServiceNow IRM","Flow Designer experience","Admin role"],steps:["Navigate to Flow Designer > New Flow > 'Risk Escalation Automation'","Set trigger: 'When Risk Record Updated' and risk_rating changes to Critical","Add condition: if risk has no assigned owner → escalate to department head","Add action: send urgent notification to CISO with risk details","Add action: create compliance review task linked to the risk","Add decision branch: if risk age > 90 days → create audit engagement","Add action: update risk status and log escalation history note","Test flow with a simulated critical risk and validate all actions fire"],tags:["Flow Designer","automation","escalation","cross-module","workflow"],sample_config:`{
+  "trigger": {
+    "type": "record_update",
+    "table": "sn_risk_risk",
+    "condition": "risk_rating CHANGES TO critical"
+  },
+  "actions": [
+    {"type":"notify","template":"critical_risk_alert","recipient":"CISO"},
+    {"type":"create_task","module":"compliance","linked":"{{risk.sys_id}}"},
+    {"type":"update_record","field":"state","value":"escalated"}
+  ]
+}`},
+  // ── NEW LABS ────────────────────────────────────────────────
+  {id:19,platform:"archer",title:"Building an AI/ML Model Risk Register in Archer",domain:"Risk Management",difficulty:"Intermediate",duration:90,isNew:true,description:"Design a purpose-built risk register in Archer to inventory, assess, and monitor AI/ML models used across the enterprise. Covers model explainability scoring, bias risk assessment, and regulatory compliance tracking aligned to the EU AI Act and NIST AI RMF.",objectives:["Create a custom AI Model Inventory application in Archer","Assess each model across bias, explainability, security, and data quality dimensions","Map models to EU AI Act risk tiers (Unacceptable, High, Limited, Minimal)","Configure automated alerts when model risk scores breach thresholds"],prerequisites:["Archer Application Builder access","Familiarity with AI/ML concepts","Archer Admin role"],steps:["Navigate to Application Builder > New Application > 'AI Model Inventory'","Add fields: Model Name, Version, Owner, Use Case, Training Data Source, Output Type","Create Scoring Section: Bias Risk (1-5), Explainability (1-5), Security Risk (1-5), Data Quality (1-5)","Calculate AI Risk Score = (Bias×0.35) + (Explainability×0.25) + (Security×0.25) + (DataQuality×0.15)","Add EU AI Act Tier field: map score 20-25=High Risk, 13-19=Limited, ≤12=Minimal","Create relationship to existing Risk Register for cross-linkage","Configure monthly model re-assessment reminder workflow for model owners","Build 'AI Risk Heatmap' dashboard segmented by business unit and EU AI Act tier"],tags:["AI-risk","EU-AI-Act","NIST-AI-RMF","model-inventory","bias"],sample_config:`<!-- AI Model Risk Scoring Formula -->
+<Formula name="AIRiskScore">
+  <Expression>
+    ([BiasRisk] * 0.35) +
+    ([Explainability] * 0.25) +
+    ([SecurityRisk] * 0.25) +
+    ([DataQuality] * 0.15)
+  </Expression>
+</Formula>
+<EUAIActMapping>
+  <Tier name="High Risk"    min="20" max="25"/>
+  <Tier name="Limited Risk" min="13" max="19"/>
+  <Tier name="Minimal Risk" min="0"  max="12"/>
+</EUAIActMapping>`},
+  {id:20,platform:"archer",title:"SOC 2 Type II Evidence Automation in Archer",domain:"Compliance",difficulty:"Advanced",duration:135,isNew:true,description:"Automate SOC 2 Type II evidence collection and control mapping in Archer. Build an always-on evidence vault that pulls artifacts from cloud systems, tracks evidence freshness, and flags gaps before auditor field work begins.",objectives:["Map all 64 TSC criteria to existing controls in Archer","Automate evidence pull from AWS CloudTrail, GitHub, and Okta via REST","Build evidence freshness tracker with 90-day staleness alerts","Generate auditor-ready evidence packages with a single click"],prerequisites:["Archer Compliance + Audit modules","AWS, GitHub, Okta API tokens","Python 3.9+","Admin role"],steps:["Create a TSC Criteria Library application with all 64 SOC 2 criteria","Link each criterion to one or more controls in Archer's Control Library","In Data Feed Manager, add REST feed: AWS CloudTrail → Control 'CC6.1'","Add REST feed: Okta Audit Logs → Control 'CC6.3 – MFA Enforcement'","Add REST feed: GitHub Branch Protection API → Control 'CC8.1'","Configure evidence freshness field: flag any evidence older than 90 days","Create evidence completeness score: (Fresh Evidence Controls / Total) × 100","Set up Evidence Package export: ZIP all artifacts for a selected audit engagement"],tags:["SOC2","evidence-automation","AWS","Okta","GitHub","audit-readiness"],sample_config:`# SOC 2 Evidence Collector
+from datetime import datetime, timedelta
+import requests
+
+SOURCES = {
+  "CC6.1": {"url": AWS_CLOUDTRAIL_API, "token": AWS_TOKEN},
+  "CC6.3": {"url": OKTA_LOGS_API,      "token": OKTA_TOKEN},
+  "CC8.1": {"url": GITHUB_BRANCH_API,  "token": GH_TOKEN},
+}
+
+def collect(criterion, engagement_id):
+  src = SOURCES[criterion]
+  since = (datetime.now()-timedelta(days=90)).isoformat()
+  resp = requests.get(src["url"],
+    headers={"Authorization": f"Bearer {src['token']}"},
+    params={"since": since})
+  upload_to_archer(engagement_id, criterion, resp.json())`},
+  {id:21,platform:"archer",title:"Operational Resilience & BIA Management in Archer",domain:"Risk Management",difficulty:"Intermediate",duration:100,isNew:true,description:"Configure Archer's Business Continuity module to conduct Business Impact Analyses, define Recovery Time Objectives, and map critical processes to dependencies and risks for DORA and ISO 22301 compliance.",objectives:["Build a process inventory with criticality classification in Archer","Conduct BIA workshops: capture RTO, RPO, MTPD for each critical process","Map process dependencies: systems, vendors, people, and locations","Generate DORA-aligned resilience posture report for regulators"],prerequisites:["Archer Business Continuity module","Process owners identified","DORA awareness helpful"],steps:["Navigate to Business Continuity > Process Inventory > New Process","Create process hierarchy: Division > Business Unit > Critical Process > Sub-process","For each critical process, open BIA form and set RTO, RPO, MTPD, and MBCO values","Add Dependency Mapping: link each process to supporting IT systems, vendors, and key personnel","Assign Criticality Tier: Tier 1 (RTO<4h), Tier 2 (RTO 4-24h), Tier 3 (RTO>24h)","Run dependency gap analysis: identify single points of failure across Tier 1 processes","Configure DORA reporting template: map processes to ICT service providers","Export resilience report with heatmap and dependency graph for regulator submission"],tags:["BIA","DORA","ISO-22301","business-continuity","resilience","RTO-RPO"],sample_config:`<BusinessImpactAnalysis process="Payment Processing">
+  <RTO unit="hours">2</RTO>
+  <RPO unit="hours">1</RPO>
+  <MTPD unit="days">1</MTPD>
+  <MBCO unit="percent">60</MBCO>
+  <CriticalityTier>Tier 1</CriticalityTier>
+  <Dependencies>
+    <System>Core Banking Platform</System>
+    <System>AWS us-east-1</System>
+    <Vendor>SWIFT Network</Vendor>
+    <KeyRole>Head of Payments Operations</KeyRole>
+  </Dependencies>
+</BusinessImpactAnalysis>`},
+  {id:22,platform:"servicenow",title:"Cyber Risk Quantification (FAIR Model) in ServiceNow IRM",domain:"Risk Management",difficulty:"Advanced",duration:120,isNew:true,description:"Implement FAIR (Factor Analysis of Information Risk) quantification inside ServiceNow IRM. Build a cyber risk calculator that converts qualitative ratings into probabilistic financial loss ranges for board-level reporting.",objectives:["Extend ServiceNow risk records with FAIR input fields","Build a server-side FAIR calculation engine using Business Rules","Generate Monte Carlo simulation outputs (10th/50th/90th percentile loss)","Create a CFO-ready financial risk exposure dashboard"],prerequisites:["ServiceNow IRM Advanced","JavaScript","Statistics basics","Admin/developer role"],steps:["Add FAIR fields to sn_risk_risk table: TEF, Vulnerability, Loss Magnitude Min/Max","Create Business Rule 'FAIR Calculator' triggered on risk save","Implement Monte Carlo: 10,000 iterations sampling TEF, Vulnerability, and Loss Magnitude","Calculate: LEF = TEF × Vulnerability | Risk = LEF × Random(LossMin, LossMax)","Store 10th, 50th, 90th percentile outputs in three new risk fields","Build PA dashboard widget: bar chart showing financial exposure by risk category","Add 'Annualized Loss Expectancy' (ALE) summary card for CISO/CFO view","Test with 5 cyber risks and compare FAIR output to qualitative ratings"],tags:["FAIR","cyber-risk","quantification","Monte-Carlo","financial-risk","board-reporting"],sample_config:`// FAIR Monte Carlo – ServiceNow Business Rule
+function runFAIR(tef, vuln, lossMin, lossMax, n) {
+  var losses = [];
+  for (var i = 0; i < n; i++) {
+    var events = binomialSample(poissonSample(tef), vuln);
+    losses.push(events * uniformSample(lossMin, lossMax));
+  }
+  losses.sort((a,b) => a-b);
+  return {
+    p10: losses[Math.floor(n*0.10)],
+    p50: losses[Math.floor(n*0.50)],
+    p90: losses[Math.floor(n*0.90)],
+    ale: losses.reduce((s,v)=>s+v,0) / n
+  };
+}`},
+  {id:23,platform:"servicenow",title:"GRC Self-Service Chatbot with ServiceNow Virtual Agent",domain:"Policy Management",difficulty:"Intermediate",duration:80,isNew:true,description:"Deploy a GRC-focused Virtual Agent in ServiceNow that lets employees ask policy questions, submit exceptions, check audit action status, and report compliance concerns through a conversational interface.",objectives:["Design GRC conversation topics using Virtual Agent Designer","Integrate policy knowledge base for natural language policy lookups","Build exception request flow with automatic risk scoring and routing","Connect chatbot to IRM records for real-time status queries"],prerequisites:["ServiceNow Virtual Agent plugin","GRC Policy module","NLU model training access"],steps:["Navigate to Virtual Agent > Designer > New Topic > 'Policy Lookup'","Train NLU intents: 'find policy', 'what is the password policy', 'BYOD rules'","Connect Knowledge Base: GRC Policies article category as fulfillment source","Create topic: 'Submit Policy Exception' with guided form (reason, duration, risk rating)","Add Business Rule: auto-score exception severity and route High→CISO, Low→Dept Manager","Create topic: 'My Audit Actions' – query sn_audit_finding by current user's assignments","Create topic: 'Report Compliance Concern' – create anonymous incident in IRM","Publish bot to Employee Service Center and run 5 test conversations"],tags:["Virtual-Agent","chatbot","policy-lookup","exception-management","NLU","self-service"],sample_config:`topic("Submit Policy Exception", {
+  trigger: ["exception","policy waiver","I need an exception"],
+  steps: [
+    ask("Which policy are you requesting an exception to?"),
+    ask("Reason for exception?"),
+    ask("How long do you need this exception? (days)"),
+    compute("risk", (days) => days > 90 ? "High" : "Low"),
+    route({ "High": "group:CISO_Office", "Low": "group:DeptManagers" }),
+    createRecord("sn_compliance_exception", {
+      policy: answers[0], reason: answers[1],
+      duration: answers[2], severity: risk
+    }),
+    reply("Exception submitted. Ref: {{record.number}}")
+  ]
+})`},
+  {id:24,platform:"servicenow",title:"Regulatory Change Management Automation in ServiceNow",domain:"Compliance",difficulty:"Intermediate",duration:85,isNew:true,description:"Build an automated regulatory change tracking system in ServiceNow that monitors new regulations from external feeds, assesses applicability, triggers control gap assessments, and routes remediation tasks to the right teams.",objectives:["Configure regulatory feed ingestion via IntegrationHub (EUR-Lex, Federal Register)","Build applicability assessment workflow with business unit scoping","Auto-generate control gap tasks when new regulation is marked applicable","Track regulatory change implementation progress on a live compliance calendar"],prerequisites:["ServiceNow GRC + IntegrationHub","Compliance module","External API access","Admin role"],steps:["Navigate to IntegrationHub > New Spoke > 'Regulatory Feed'","Add REST step: poll EUR-Lex SPARQL API daily for new EU regulatory publications","Parse response: extract regulation name, effective date, scope, and key requirements","Auto-create 'Regulatory Change' record in GRC > Compliance > Regulatory Changes","Trigger applicability workflow: notify compliance leads for each affected jurisdiction","For 'Applicable' decisions, run gap assessment: compare requirements to existing controls","Auto-create remediation tasks for unmapped requirements, assign to control owners","Build Regulatory Calendar dashboard: timeline view of upcoming effective dates and progress"],tags:["regulatory-change","horizon-scanning","EUR-Lex","gap-assessment","compliance-calendar","IntegrationHub"],sample_config:`// IntegrationHub Regulatory Feed
+var rest = new sn_ws.RESTMessageV2();
+rest.setEndpoint('https://publications.europa.eu/webapi/rdf/sparql');
+rest.setQueryParameter('query', [
+  'SELECT ?reg ?title ?date WHERE {',
+  '  ?reg a eli:LegalResource;',
+  '       eli:title ?title;',
+  '       eli:date_publication ?date.',
+  '  FILTER(?date > "' + gs.nowDateTime() + '"^^xsd:date)',
+  '}'
+].join(' '));
+rest.setHttpMethod('GET');
+var regs = JSON.parse(rest.execute().getBody());
+regs.results.bindings.forEach(function(r) {
+  createRegulatoryChange(r.title.value, r.date.value, r.reg.value);
+});`}
+];
+
+let activePlatform='all', activeDomain='all';
+let activeDiffs=new Set(['beginner','intermediate','advanced']);
+let maxDuration=180, showNewOnly=false, filteredLabs=[...LABS];
+
+function setPlatform(p){
+  activePlatform=p;
+  document.querySelectorAll('.platform-tab').forEach(t=>{
+    t.classList.remove('active');
+    if(t.dataset.platform===p) t.classList.add('active');
+  });
+  filterLabs();
+}
+function setDomain(d){
+  activeDomain=d;
+  document.querySelectorAll('.filter-chip').forEach(c=>{
+    c.classList.remove('active');
+    if(c.dataset.domain===d) c.classList.add('active');
+  });
+  filterLabs();
+}
+function toggleDiff(d){
+  if(activeDiffs.has(d)){if(activeDiffs.size>1)activeDiffs.delete(d);}
+  else activeDiffs.add(d);
+  document.querySelectorAll('.diff-chip').forEach(c=>{
+    if(c.dataset.diff===d) c.classList.toggle('active',activeDiffs.has(d));
+  });
+  filterLabs();
+}
+function updateDuration(v){
+  maxDuration=parseInt(v);
+  document.getElementById('dur-label').textContent=v+'m';
+  filterLabs();
+}
+function toggleNew(){
+  showNewOnly=!showNewOnly;
+  document.getElementById('toggle-new').style.opacity=showNewOnly?'1':'0.5';
+  filterLabs();
+}
+function toggleAllShow(){
+  showNewOnly=false;
+  document.getElementById('toggle-new').style.opacity='0.5';
+  filterLabs();
+}
+function filterLabs(){
+  const q=document.getElementById('search-input').value.toLowerCase();
+  filteredLabs=LABS.filter(l=>{
+    if(showNewOnly && !l.isNew) return false;
+    if(activePlatform!=='all' && l.platform!==activePlatform) return false;
+    if(activeDomain!=='all' && l.domain!==activeDomain) return false;
+    if(!activeDiffs.has(l.difficulty.toLowerCase())) return false;
+    if(l.duration>maxDuration) return false;
+    if(q && !l.title.toLowerCase().includes(q) && !l.description.toLowerCase().includes(q) && !l.tags.some(t=>t.toLowerCase().includes(q))) return false;
+    return true;
+  });
+  renderLabs();
+  document.getElementById('showing-count').textContent=filteredLabs.length;
+  document.getElementById('stat-filtered').textContent=filteredLabs.length;
+}
+function renderCard(l){
+  return `<div class="lab-card${l.isNew?' is-new':''}" data-platform="${l.platform}" onclick="openLab(${l.id})">
+    <div class="lab-card-header">
+      <div style="display:flex;gap:5px;flex-wrap:wrap">
+        <span class="platform-badge" data-platform="${l.platform}">${l.platform==='archer'?'ARCHER':'SERVICENOW'}</span>
+        <span class="diff-badge" data-diff="${l.difficulty}">${l.difficulty}</span>
+      </div>
+      <span style="font-size:10px;color:var(--text-dim);font-family:'IBM Plex Mono',monospace;white-space:nowrap">${l.duration}m</span>
+    </div>
+    <div class="lab-title">${l.title}</div>
+    <div class="lab-desc">${l.description.substring(0,105)}...</div>
+    <div class="lab-meta">
+      <span class="meta-item">◈ ${l.domain}</span>
+      <span class="meta-item">⬡ ${l.objectives.length} objectives</span>
+    </div>
+    <div class="tags">${l.tags.slice(0,4).map(t=>`<span class="tag">${t}</span>`).join('')}</div>
+  </div>`;
+}
+function renderLabs(){
+  const grid=document.getElementById('labs-grid');
+  if(!filteredLabs.length){
+    grid.innerHTML='<div class="empty-state" style="grid-column:1/-1"><div style="font-size:2rem;margin-bottom:.75rem">◎</div><p>No labs match your filters.</p></div>';
+    return;
+  }
+  const newL=filteredLabs.filter(l=>l.isNew), oldL=filteredLabs.filter(l=>!l.isNew);
+  let html='';
+  if(newL.length&&oldL.length){
+    html+=newL.map(renderCard).join('');
+    html+=`<div class="new-section-divider"><span>── ORIGINAL LABS ──</span></div>`;
+    html+=oldL.map(renderCard).join('');
+  } else {
+    html+=filteredLabs.map(renderCard).join('');
+  }
+  grid.innerHTML=html;
+}
+function openLab(id){
+  const l=LABS.find(x=>x.id===id);
+  if(!l) return;
+  document.getElementById('modal-body').innerHTML=`
+    <div class="modal-platform-bar">
+      <span class="platform-badge" data-platform="${l.platform}">${l.platform==='archer'?'ARCHER':'SERVICENOW IRM'}</span>
+      <span class="diff-badge" data-diff="${l.difficulty}">${l.difficulty}</span>
+      ${l.isNew?'<span class="new-badge">NEW</span>':''}
+      <span style="font-size:11px;color:var(--text-dim);margin-left:auto;font-family:\'IBM Plex Mono\',monospace">${l.duration} min · ${l.domain}</span>
+    </div>
+    <div class="modal-title">${l.title}</div>
+    <div class="modal-desc">${l.description}</div>
+    <div class="modal-section">
+      <div class="modal-section-title">Learning Objectives</div>
+      <div class="objectives-list">${l.objectives.map(o=>`<div class="obj-item"><span class="obj-dot">▸</span><span>${o}</span></div>`).join('')}</div>
+    </div>
+    <div class="modal-section">
+      <div class="modal-section-title">Prerequisites</div>
+      <div class="prereq-chips">${l.prerequisites.map(p=>`<span class="prereq-chip">${p}</span>`).join('')}</div>
+    </div>
+    <div class="modal-section">
+      <div class="modal-section-title">Lab Steps</div>
+      <div class="steps-list">${l.steps.map((s,i)=>`<div class="step-item"><span class="step-num">${i+1}</span><span style="color:var(--text-muted)">${s}</span></div>`).join('')}</div>
+    </div>
+    <div class="modal-section">
+      <div class="modal-section-title">Sample Configuration</div>
+      <div class="code-block">${l.sample_config.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>
+    </div>
+    <div class="tags" style="margin-bottom:0">${l.tags.map(t=>`<span class="tag">${t}</span>`).join('')}</div>
+    <div class="modal-footer">
+      <button class="btn-start" onclick="alert('Launching lab environment...\\n\\nIn production, this opens a sandboxed ${l.platform==='archer'?'Archer':'ServiceNow'} instance pre-loaded for: ${l.title.replace(/'/g,"\\'")}')">Start Lab →</button>
+      <button class="btn-copy" id="copy-btn" onclick="copyConfig(${id})">Copy Config</button>
+    </div>`;
+  document.getElementById('modal-overlay').classList.add('open');
+  document.body.style.overflow='hidden';
+}
+function copyConfig(id){
+  const l=LABS.find(x=>x.id===id);
+  navigator.clipboard.writeText(l.sample_config).then(()=>{
+    const b=document.getElementById('copy-btn');
+    b.textContent='Copied!';
+    setTimeout(()=>b.textContent='Copy Config',2000);
+  });
+}
+function closeModal(){
+  document.getElementById('modal-overlay').classList.remove('open');
+  document.body.style.overflow='';
+}
+function closeModalOnBg(e){if(e.target===document.getElementById('modal-overlay'))closeModal();}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+
+const genMsgs=["Analyzing GRC requirements...","Selecting optimal scenario...","Configuring platform environment...","Building step-by-step guide...","Generating sample configurations...","Finalizing lab package..."];
+function generateLab(){
+  const ov=document.getElementById('generating-overlay');
+  const st=document.getElementById('gen-status-text');
+  ov.classList.add('show');
+  let i=0;
+  const iv=setInterval(()=>{
+    st.textContent=genMsgs[i%genMsgs.length]; i++;
+    if(i>=genMsgs.length){
+      clearInterval(iv);
+      setTimeout(()=>{
+        ov.classList.remove('show');
+        const pool=filteredLabs.length?filteredLabs:LABS;
+        openLab(pool[Math.floor(Math.random()*pool.length)].id);
+      },400);
+    }
+  },380);
+}
+renderLabs();
+</script>
+</body>
+</html>
